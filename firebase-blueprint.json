@@ -1,0 +1,263 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and saved contact counter (max 150 phone codes).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated Firebase UID" },
+        "email": { "type": "string", "description": "Google account email" },
+        "displayName": { "type": "string", "description": "Custom display name" },
+        "profileLogo": { "type": "string", "description": "Profile emblem identifier or compact image data URL" },
+        "phoneCode": { "type": "string", "description": "Unique shareable phone code for contacts" },
+        "contactCount": { "type": "integer", "description": "Current number of saved contacts (0..150)" },
+        "statusText": { "type": "string", "description": "Short user bio/status" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "email", "displayName", "profileLogo", "phoneCode", "contactCount", "createdAt", "updatedAt"]
+    },
+    "PhoneCodeEntry": {
+      "title": "PhoneCodeEntry",
+      "description": "Exact-lookup phone code directory entry without PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "phoneCode": { "type": "string" },
+        "displayName": { "type": "string" },
+        "profileLogo": { "type": "string" },
+        "statusText": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "phoneCode", "displayName", "profileLogo", "createdAt", "updatedAt"]
+    },
+    "SavedContact": {
+      "title": "SavedContact",
+      "description": "Contact saved by phone code under a user (maximum 150).",
+      "type": "object",
+      "properties": {
+        "contactUserId": { "type": "string" },
+        "phoneCode": { "type": "string" },
+        "displayName": { "type": "string" },
+        "profileLogo": { "type": "string" },
+        "relationTag": { "type": "string" },
+        "chatId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["contactUserId", "phoneCode", "displayName", "profileLogo", "relationTag", "chatId", "createdAt", "updatedAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Direct 1:1 conversation room.",
+      "type": "object",
+      "properties": {
+        "participantOneId": { "type": "string" },
+        "participantTwoId": { "type": "string" },
+        "participantOneName": { "type": "string" },
+        "participantTwoName": { "type": "string" },
+        "participantOneLogo": { "type": "string" },
+        "participantTwoLogo": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "lastMessageText": { "type": "string" },
+        "lastMessageType": { "type": "string", "enum": ["TEXT", "VOICE", "CODE", "PHOTO", "VIDEO", "LINK", "MODEL_3D", "FOLDER", "FILE", "PAYMENT", "GAME_INVITE"] },
+        "lastSenderId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantOneId", "participantTwoId", "participantOneName", "participantTwoName", "participantOneLogo", "participantTwoLogo", "memberUids", "lastMessageText", "lastMessageType", "lastSenderId", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Chat message supporting text, voice note, code, photo, video, link, 3D model, folder, file, payment, and game invites.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "messageType": { "type": "string", "enum": ["TEXT", "VOICE", "CODE", "PHOTO", "VIDEO", "LINK", "MODEL_3D", "FOLDER", "FILE", "PAYMENT", "GAME_INVITE"] },
+        "textContent": { "type": "string" },
+        "attachmentTitle": { "type": "string" },
+        "attachmentSub": { "type": "string" },
+        "attachmentPayload": { "type": "string" },
+        "paymentAmountCents": { "type": "integer" },
+        "paymentCurrency": { "type": "string" },
+        "paymentStatus": { "type": "string", "enum": ["NONE", "SENT", "REQUESTED", "PAID"] },
+        "gameId": { "type": "string" },
+        "gameType": { "type": "string", "enum": ["NONE", "CHESS", "LUDO"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chatId", "senderId", "senderName", "memberUids", "messageType", "textContent", "attachmentTitle", "attachmentSub", "attachmentPayload", "paymentAmountCents", "paymentCurrency", "paymentStatus", "gameId", "gameType", "createdAt", "updatedAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "Real-time voice call, video call, and screen sharing signaling session.",
+      "type": "object",
+      "properties": {
+        "callerId": { "type": "string" },
+        "callerName": { "type": "string" },
+        "calleeId": { "type": "string" },
+        "calleeName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "callType": { "type": "string", "enum": ["AUDIO", "VIDEO", "SCREEN_SHARE"] },
+        "status": { "type": "string", "enum": ["RINGING", "ACTIVE", "ENDED", "DECLINED"] },
+        "callerMuted": { "type": "boolean" },
+        "calleeMuted": { "type": "boolean" },
+        "callerVideoOn": { "type": "boolean" },
+        "calleeVideoOn": { "type": "boolean" },
+        "screenSharingBy": { "type": "string" },
+        "liveCaption": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callerId", "callerName", "calleeId", "calleeName", "memberUids", "callType", "status", "callerMuted", "calleeMuted", "callerVideoOn", "calleeVideoOn", "screenSharingBy", "liveCaption", "createdAt", "updatedAt"]
+    },
+    "GameMatch": {
+      "title": "GameMatch",
+      "description": "Real-time multiplayer Chess or Ludo match.",
+      "type": "object",
+      "properties": {
+        "gameType": { "type": "string", "enum": ["CHESS", "LUDO"] },
+        "title": { "type": "string" },
+        "hostId": { "type": "string" },
+        "hostName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "playerNames": { "type": "array" },
+        "status": { "type": "string", "enum": ["WAITING", "ACTIVE", "FINISHED"] },
+        "currentTurnIndex": { "type": "integer" },
+        "winnerId": { "type": "string" },
+        "winnerName": { "type": "string" },
+        "moveCount": { "type": "integer" },
+        "lastMoveText": { "type": "string" },
+        "boardState": { "type": "string" },
+        "diceValue": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gameType", "title", "hostId", "hostName", "memberUids", "playerNames", "status", "currentTurnIndex", "winnerId", "winnerName", "moveCount", "lastMoveText", "boardState", "diceValue", "createdAt", "updatedAt"]
+    },
+    "CommunitySpace": {
+      "title": "CommunitySpace",
+      "description": "Group, Broadcast Channel, or Codeline Python Game Space.",
+      "type": "object",
+      "properties": {
+        "spaceType": { "type": "string", "enum": ["GROUP", "CHANNEL", "CODELINE"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "joinCode": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "memberNames": { "type": "array" },
+        "allowJoinByCode": { "type": "boolean" },
+        "lastMessageText": { "type": "string" },
+        "lastSenderName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceType", "title", "description", "joinCode", "ownerId", "ownerName", "memberUids", "memberNames", "allowJoinByCode", "lastMessageText", "lastSenderName", "createdAt", "updatedAt"]
+    },
+    "SpaceCodeEntry": {
+      "title": "SpaceCodeEntry",
+      "description": "Exact-lookup join code mapping to a Group, Channel, or Codeline.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string" },
+        "spaceType": { "type": "string", "enum": ["GROUP", "CHANNEL", "CODELINE"] },
+        "joinCode": { "type": "string" },
+        "title": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "spaceType", "joinCode", "title", "ownerId", "createdAt", "updatedAt"]
+    },
+    "SpaceMessage": {
+      "title": "SpaceMessage",
+      "description": "Message or Python snippet post inside a Group, Channel, or Codeline.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "messageKind": { "type": "string", "enum": ["TEXT", "PYTHON_GAME", "CODE", "LINK"] },
+        "textContent": { "type": "string" },
+        "codeTitle": { "type": "string" },
+        "pythonCode": { "type": "string" },
+        "linkedGameId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "senderId", "senderName", "messageKind", "textContent", "codeTitle", "pythonCode", "linkedGameId", "createdAt", "updatedAt"]
+    },
+    "CodelineGame": {
+      "title": "CodelineGame",
+      "description": "Playable Python game created and shared inside a Codeline.",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string" },
+        "creatorId": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "pythonCode": { "type": "string" },
+        "gameMode": { "type": "string", "enum": ["CONSOLE", "ARCADE"] },
+        "playCount": { "type": "integer" },
+        "topScore": { "type": "integer" },
+        "topScorerName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "creatorId", "creatorName", "title", "description", "pythonCode", "gameMode", "playCount", "topScore", "topScorerName", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles and contact limit counters"
+    },
+    "/phone_codes/{phoneCode}": {
+      "schema": { "$ref": "#/entities/PhoneCodeEntry" },
+      "description": "Exact-lookup phone code directory for adding contacts"
+    },
+    "/users/{userId}/contacts/{contactUid}": {
+      "schema": { "$ref": "#/entities/SavedContact" },
+      "description": "Saved contacts per user (maximum 150)"
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "1:1 conversation rooms"
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Rich chat messages and attachments"
+    },
+    "/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallSession" },
+      "description": "Voice, video, and screen sharing call signaling"
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/GameMatch" },
+      "description": "Multiplayer Chess and Ludo matches"
+    },
+    "/spaces/{spaceId}": {
+      "schema": { "$ref": "#/entities/CommunitySpace" },
+      "description": "Groups, Broadcast Channels, and Codelines"
+    },
+    "/space_codes/{joinCode}": {
+      "schema": { "$ref": "#/entities/SpaceCodeEntry" },
+      "description": "Exact-lookup join codes for Groups, Channels, and Codelines"
+    },
+    "/spaces/{spaceId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/SpaceMessage" },
+      "description": "Messages inside Groups, Channels, and Codelines"
+    },
+    "/spaces/{spaceId}/games/{gameId}": {
+      "schema": { "$ref": "#/entities/CodelineGame" },
+      "description": "Playable Python games published inside a Codeline"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Connect Chat",
+  "description": "Real-time chat, voice/video calling, rich media and 3D/code/file sharing, peer payments, and multiplayer Chess & Ludo powered by phone-code contacts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

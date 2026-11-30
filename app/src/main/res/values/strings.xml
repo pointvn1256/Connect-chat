@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Connect Chat</string>
+    <string name="tagline">Private phone-code chat, calls, rich sharing &amp; multiplayer games</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_contacts">Contacts</string>
+    <string name="nav_games">Games</string>
+    <string name="nav_profile">Profile</string>
+    <string name="empty_contacts_title">No one to chat with yet</string>
+    <string name="empty_contacts_desc">Add a friend or relative using their unique Phone Code to start chatting, calling, or playing Chess &amp; Ludo.</string>
+    <string name="add_by_phone_code">Add Contact by Phone Code</string>
+    <string name="max_contacts_note">Maximum 150 saved phone codes</string>
+    <string name="screen_share_channel_name">Screen Sharing</string>
+    <string name="screen_share_notification_title">Connect Chat Screen Share Active</string>
+    <string name="screen_share_notification_body">Sharing your display in an active call</string>
+</resources>

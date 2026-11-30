@@ -1,0 +1,509 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPhoneCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 24 && code.matches('^[A-Z0-9+\\-]+$');
+    }
+
+    function isValidMemberList(members) {
+      return members is list && members.size() == 2 && members[0] is string && members[1] is string && members[0].size() <= 128 && members[1].size() <= 128;
+    }
+
+    function isValidGameMemberList(members) {
+      return members is list && members.size() >= 1 && members.size() <= 4 && members[0] is string && members[0].size() <= 128;
+    }
+
+    function isValidPlayerNames(names) {
+      return names is list && names.size() >= 1 && names.size() <= 4 && names[0] is string && names[0].size() <= 40;
+    }
+
+    function isValidSpaceMembers(members) {
+      return members is list && members.size() >= 1 && members.size() <= 150 && members[0] is string && members[0].size() <= 128;
+    }
+
+    function isValidSpaceMemberNames(names) {
+      return names is list && names.size() >= 1 && names.size() <= 150 && names[0] is string && names[0].size() <= 40;
+    }
+
+    function isValidMessageType(t) {
+      return t in ['TEXT', 'VOICE', 'CODE', 'PHOTO', 'VIDEO', 'LINK', 'MODEL_3D', 'FOLDER', 'FILE', 'PAYMENT', 'GAME_INVITE'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'email', 'displayName', 'profileLogo', 'phoneCode', 'contactCount', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'email', 'displayName', 'profileLogo', 'phoneCode', 'contactCount', 'statusText', 'createdAt', 'updatedAt']) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 40 &&
+             data.profileLogo is string && data.profileLogo.size() >= 1 && data.profileLogo.size() <= 80000 &&
+             isValidPhoneCode(data.phoneCode) &&
+             data.contactCount is int && data.contactCount >= 0 && data.contactCount <= 150 &&
+             (!('statusText' in data) || (data.statusText is string && data.statusText.size() <= 80)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPhoneCodeEntry(data) {
+      return data.keys().hasAll(['userId', 'phoneCode', 'displayName', 'profileLogo', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'phoneCode', 'displayName', 'profileLogo', 'statusText', 'createdAt', 'updatedAt']) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidPhoneCode(data.phoneCode) &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 40 &&
+             data.profileLogo is string && data.profileLogo.size() >= 1 && data.profileLogo.size() <= 80000 &&
+             (!('statusText' in data) || (data.statusText is string && data.statusText.size() <= 80)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidContact(data) {
+      return data.keys().hasAll(['contactUserId', 'phoneCode', 'displayName', 'profileLogo', 'relationTag', 'chatId', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['contactUserId', 'phoneCode', 'displayName', 'profileLogo', 'relationTag', 'chatId', 'createdAt', 'updatedAt']) &&
+             isValidId(data.contactUserId) &&
+             isValidPhoneCode(data.phoneCode) &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 40 &&
+             data.profileLogo is string && data.profileLogo.size() >= 1 && data.profileLogo.size() <= 80000 &&
+             data.relationTag is string && data.relationTag.size() <= 30 &&
+             isValidId(data.chatId) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatRoom(data) {
+      return data.keys().hasAll(['participantOneId', 'participantTwoId', 'participantOneName', 'participantTwoName', 'participantOneLogo', 'participantTwoLogo', 'memberUids', 'lastMessageText', 'lastMessageType', 'lastSenderId', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['participantOneId', 'participantTwoId', 'participantOneName', 'participantTwoName', 'participantOneLogo', 'participantTwoLogo', 'memberUids', 'lastMessageText', 'lastMessageType', 'lastSenderId', 'createdAt', 'updatedAt']) &&
+             isValidId(data.participantOneId) &&
+             isValidId(data.participantTwoId) &&
+             data.participantOneName is string && data.participantOneName.size() >= 1 && data.participantOneName.size() <= 40 &&
+             data.participantTwoName is string && data.participantTwoName.size() >= 1 && data.participantTwoName.size() <= 40 &&
+             data.participantOneLogo is string && data.participantOneLogo.size() >= 1 && data.participantOneLogo.size() <= 80000 &&
+             data.participantTwoLogo is string && data.participantTwoLogo.size() >= 1 && data.participantTwoLogo.size() <= 80000 &&
+             isValidMemberList(data.memberUids) &&
+             data.participantOneId in data.memberUids &&
+             data.participantTwoId in data.memberUids &&
+             data.lastMessageText is string && data.lastMessageText.size() <= 300 &&
+             isValidMessageType(data.lastMessageType) &&
+             data.lastSenderId is string && data.lastSenderId.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['chatId', 'senderId', 'senderName', 'memberUids', 'messageType', 'textContent', 'attachmentTitle', 'attachmentSub', 'attachmentPayload', 'paymentAmountCents', 'paymentCurrency', 'paymentStatus', 'gameId', 'gameType', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['chatId', 'senderId', 'senderName', 'memberUids', 'messageType', 'textContent', 'attachmentTitle', 'attachmentSub', 'attachmentPayload', 'paymentAmountCents', 'paymentCurrency', 'paymentStatus', 'gameId', 'gameType', 'createdAt', 'updatedAt']) &&
+             isValidId(data.chatId) &&
+             isValidId(data.senderId) &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40 &&
+             isValidMemberList(data.memberUids) &&
+             isValidMessageType(data.messageType) &&
+             data.textContent is string && data.textContent.size() <= 8000 &&
+             data.attachmentTitle is string && data.attachmentTitle.size() <= 160 &&
+             data.attachmentSub is string && data.attachmentSub.size() <= 240 &&
+             data.attachmentPayload is string && data.attachmentPayload.size() <= 450000 &&
+             data.paymentAmountCents is int && data.paymentAmountCents >= 0 && data.paymentAmountCents <= 100000000 &&
+             data.paymentCurrency is string && data.paymentCurrency.size() <= 10 &&
+             data.paymentStatus in ['NONE', 'SENT', 'REQUESTED', 'PAID'] &&
+             data.gameId is string && data.gameId.size() <= 128 &&
+             data.gameType in ['NONE', 'CHESS', 'LUDO'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCallSession(data) {
+      return data.keys().hasAll(['callerId', 'callerName', 'calleeId', 'calleeName', 'memberUids', 'callType', 'status', 'callerMuted', 'calleeMuted', 'callerVideoOn', 'calleeVideoOn', 'screenSharingBy', 'liveCaption', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['callerId', 'callerName', 'calleeId', 'calleeName', 'memberUids', 'callType', 'status', 'callerMuted', 'calleeMuted', 'callerVideoOn', 'calleeVideoOn', 'screenSharingBy', 'liveCaption', 'createdAt', 'updatedAt']) &&
+             isValidId(data.callerId) &&
+             data.callerName is string && data.callerName.size() >= 1 && data.callerName.size() <= 40 &&
+             isValidId(data.calleeId) &&
+             data.calleeName is string && data.calleeName.size() >= 1 && data.calleeName.size() <= 40 &&
+             isValidMemberList(data.memberUids) &&
+             data.callerId in data.memberUids &&
+             data.calleeId in data.memberUids &&
+             data.callType in ['AUDIO', 'VIDEO', 'SCREEN_SHARE'] &&
+             data.status in ['RINGING', 'ACTIVE', 'ENDED', 'DECLINED'] &&
+             data.callerMuted is bool &&
+             data.calleeMuted is bool &&
+             data.callerVideoOn is bool &&
+             data.calleeVideoOn is bool &&
+             data.screenSharingBy is string && data.screenSharingBy.size() <= 128 &&
+             data.liveCaption is string && data.liveCaption.size() <= 240 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGameMatch(data) {
+      return data.keys().hasAll(['gameType', 'title', 'hostId', 'hostName', 'memberUids', 'playerNames', 'status', 'currentTurnIndex', 'winnerId', 'winnerName', 'moveCount', 'lastMoveText', 'boardState', 'diceValue', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['gameType', 'title', 'hostId', 'hostName', 'memberUids', 'playerNames', 'status', 'currentTurnIndex', 'winnerId', 'winnerName', 'moveCount', 'lastMoveText', 'boardState', 'diceValue', 'createdAt', 'updatedAt']) &&
+             data.gameType in ['CHESS', 'LUDO'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+             isValidId(data.hostId) &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 40 &&
+             isValidGameMemberList(data.memberUids) &&
+             isValidPlayerNames(data.playerNames) &&
+             data.memberUids.size() == data.playerNames.size() &&
+             data.hostId in data.memberUids &&
+             data.status in ['WAITING', 'ACTIVE', 'FINISHED'] &&
+             data.currentTurnIndex is int && data.currentTurnIndex >= 0 && data.currentTurnIndex < data.memberUids.size() &&
+             data.winnerId is string && data.winnerId.size() <= 128 &&
+             data.winnerName is string && data.winnerName.size() <= 40 &&
+             data.moveCount is int && data.moveCount >= 0 && data.moveCount <= 10000 &&
+             data.lastMoveText is string && data.lastMoveText.size() <= 120 &&
+             data.boardState is string && data.boardState.size() >= 1 && data.boardState.size() <= 8000 &&
+             data.diceValue is int && data.diceValue >= 0 && data.diceValue <= 6 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCommunitySpace(data) {
+      return data.keys().hasAll(['spaceType', 'title', 'description', 'joinCode', 'ownerId', 'ownerName', 'memberUids', 'memberNames', 'allowJoinByCode', 'lastMessageText', 'lastSenderName', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['spaceType', 'title', 'description', 'joinCode', 'ownerId', 'ownerName', 'memberUids', 'memberNames', 'allowJoinByCode', 'lastMessageText', 'lastSenderName', 'createdAt', 'updatedAt']) &&
+             data.spaceType in ['GROUP', 'CHANNEL', 'CODELINE'] &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 60 &&
+             data.description is string && data.description.size() <= 240 &&
+             isValidPhoneCode(data.joinCode) &&
+             isValidId(data.ownerId) &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 40 &&
+             isValidSpaceMembers(data.memberUids) &&
+             isValidSpaceMemberNames(data.memberNames) &&
+             data.memberUids.size() == data.memberNames.size() &&
+             data.ownerId in data.memberUids &&
+             data.allowJoinByCode is bool &&
+             data.lastMessageText is string && data.lastMessageText.size() <= 300 &&
+             data.lastSenderName is string && data.lastSenderName.size() <= 40 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSpaceCodeEntry(data) {
+      return data.keys().hasAll(['spaceId', 'spaceType', 'joinCode', 'title', 'ownerId', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['spaceId', 'spaceType', 'joinCode', 'title', 'ownerId', 'createdAt', 'updatedAt']) &&
+             isValidId(data.spaceId) &&
+             data.spaceType in ['GROUP', 'CHANNEL', 'CODELINE'] &&
+             isValidPhoneCode(data.joinCode) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 60 &&
+             isValidId(data.ownerId) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSpaceMessage(data) {
+      return data.keys().hasAll(['spaceId', 'senderId', 'senderName', 'messageKind', 'textContent', 'codeTitle', 'pythonCode', 'linkedGameId', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['spaceId', 'senderId', 'senderName', 'messageKind', 'textContent', 'codeTitle', 'pythonCode', 'linkedGameId', 'createdAt', 'updatedAt']) &&
+             isValidId(data.spaceId) &&
+             isValidId(data.senderId) &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40 &&
+             data.messageKind in ['TEXT', 'PYTHON_GAME', 'CODE', 'LINK'] &&
+             data.textContent is string && data.textContent.size() <= 8000 &&
+             data.codeTitle is string && data.codeTitle.size() <= 100 &&
+             data.pythonCode is string && data.pythonCode.size() <= 20000 &&
+             data.linkedGameId is string && data.linkedGameId.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCodelineGame(data) {
+      return data.keys().hasAll(['spaceId', 'creatorId', 'creatorName', 'title', 'description', 'pythonCode', 'gameMode', 'playCount', 'topScore', 'topScorerName', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['spaceId', 'creatorId', 'creatorName', 'title', 'description', 'pythonCode', 'gameMode', 'playCount', 'topScore', 'topScorerName', 'createdAt', 'updatedAt']) &&
+             isValidId(data.spaceId) &&
+             isValidId(data.creatorId) &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 40 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 60 &&
+             data.description is string && data.description.size() <= 200 &&
+             data.pythonCode is string && data.pythonCode.size() >= 1 && data.pythonCode.size() <= 20000 &&
+             data.gameMode in ['CONSOLE', 'ARCADE'] &&
+             data.playCount is int && data.playCount >= 0 && data.playCount <= 1000000 &&
+             data.topScore is int && data.topScore >= 0 && data.topScore <= 10000000 &&
+             data.topScorerName is string && data.topScorerName.size() <= 40 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function spaceDoc(spaceId) {
+      return get(/databases/$(database)/documents/spaces/$(spaceId)).data;
+    }
+
+    // 1. Private User Profile (PII isolated to owner)
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'profileLogo', 'phoneCode', 'contactCount', 'statusText', 'updatedAt']);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+
+      // 3. Saved Contacts subcollection (max 150 enforced via parent user contactCount)
+      match /contacts/{contactUid} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(contactUid) &&
+                         incoming().contactUserId == contactUid &&
+                         isValidContact(incoming()) &&
+                         getAfter(/databases/$(database)/documents/users/$(userId)).data.contactCount <= 150 &&
+                         exists(/databases/$(database)/documents/phone_codes/$(incoming().phoneCode));
+
+        allow update: if isSignedIn() &&
+                         request.auth.uid == userId &&
+                         isValidId(contactUid) &&
+                         incoming().contactUserId == existing().contactUserId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidContact(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'profileLogo', 'relationTag', 'updatedAt']);
+
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(contactUid);
+      }
+    }
+
+    // 2. Public Phone Code Lookup Directory (exact get only, no list scraping, no email PII)
+    match /phone_codes/{phoneCode} {
+      allow get: if isSignedIn() && isValidPhoneCode(phoneCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidPhoneCode(phoneCode) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().phoneCode == phoneCode &&
+                       isValidPhoneCodeEntry(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidPhoneCode(phoneCode) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().phoneCode == existing().phoneCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidPhoneCodeEntry(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'profileLogo', 'statusText', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidPhoneCode(phoneCode) && existing().userId == request.auth.uid;
+    }
+
+    // 4. 1:1 Direct Chats
+    match /chats/{chatId} {
+      allow get: if isSignedIn() && isValidId(chatId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       request.auth.uid in incoming().memberUids &&
+                       isValidChatRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(chatId) &&
+                       request.auth.uid in existing().memberUids &&
+                       incoming().memberUids == existing().memberUids &&
+                       incoming().participantOneId == existing().participantOneId &&
+                       incoming().participantTwoId == existing().participantTwoId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidChatRoom(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['participantOneName', 'participantTwoName', 'participantOneLogo', 'participantTwoLogo', 'lastMessageText', 'lastMessageType', 'lastSenderId', 'updatedAt']);
+
+      // 5. Chat Messages (denormalized memberUids for fast local evaluation)
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(chatId) && isValidId(messageId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && isValidId(chatId) && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(chatId) &&
+                         isValidId(messageId) &&
+                         incoming().chatId == chatId &&
+                         incoming().senderId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         isValidChatMessage(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/chats/$(chatId));
+
+        allow update: if isSignedIn() &&
+                         isValidId(chatId) &&
+                         isValidId(messageId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().chatId == existing().chatId &&
+                         incoming().senderId == existing().senderId &&
+                         incoming().memberUids == existing().memberUids &&
+                         incoming().messageType == existing().messageType &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidChatMessage(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'updatedAt']);
+      }
+    }
+
+    // 6. Voice, Video & Screen Sharing Call Sessions
+    match /calls/{callId} {
+      allow get: if isSignedIn() && isValidId(callId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(callId) &&
+                       incoming().callerId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status == 'RINGING' &&
+                       isValidCallSession(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(callId) &&
+                       request.auth.uid in existing().memberUids &&
+                       existing().status != 'ENDED' &&
+                       existing().status != 'DECLINED' &&
+                       incoming().callerId == existing().callerId &&
+                       incoming().calleeId == existing().calleeId &&
+                       incoming().memberUids == existing().memberUids &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidCallSession(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'callType', 'callerMuted', 'calleeMuted', 'callerVideoOn', 'calleeVideoOn', 'screenSharingBy', 'liveCaption', 'updatedAt']);
+    }
+
+    // 7. Multiplayer Chess & Ludo Matches
+    match /games/{gameId} {
+      allow get: if isSignedIn() && isValidId(gameId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(gameId) &&
+                       incoming().hostId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status in ['WAITING', 'ACTIVE'] &&
+                       isValidGameMatch(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(gameId) &&
+                       request.auth.uid in existing().memberUids &&
+                       existing().status != 'FINISHED' &&
+                       incoming().gameType == existing().gameType &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidGameMatch(incoming()) &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'currentTurnIndex', 'winnerId', 'winnerName', 'moveCount', 'lastMoveText', 'boardState', 'diceValue', 'updatedAt']) ||
+                         (existing().status == 'WAITING' && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'playerNames', 'status', 'updatedAt']))
+                       );
+    }
+
+    // 8. Space Join Codes (exact get only, no list scraping)
+    match /space_codes/{joinCode} {
+      allow get: if isSignedIn() && isValidPhoneCode(joinCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidPhoneCode(joinCode) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().joinCode == joinCode &&
+                       isValidSpaceCodeEntry(incoming());
+
+      allow delete: if isSignedIn() && isValidPhoneCode(joinCode) && existing().ownerId == request.auth.uid;
+    }
+
+    // 9. Groups, Channels & Codelines
+    match /spaces/{spaceId} {
+      allow get: if isSignedIn() &&
+                    isValidId(spaceId) &&
+                    (request.auth.uid in existing().memberUids || existing().allowJoinByCode == true);
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(spaceId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       isValidCommunitySpace(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(spaceId) &&
+                       incoming().spaceType == existing().spaceType &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().joinCode == existing().joinCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidCommunitySpace(incoming()) &&
+                       (
+                         // Owner adding/removing people or updating space metadata
+                         (request.auth.uid == existing().ownerId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'memberUids', 'memberNames', 'allowJoinByCode', 'lastMessageText', 'lastSenderName', 'updatedAt'])) ||
+                         // Group/Codeline members updating lastMessage preview when posting
+                         (request.auth.uid in existing().memberUids &&
+                          existing().spaceType in ['GROUP', 'CODELINE'] &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageText', 'lastSenderName', 'updatedAt'])) ||
+                         // Self-joining via valid join code when allowJoinByCode is enabled
+                         (existing().allowJoinByCode == true &&
+                          !(request.auth.uid in existing().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberNames', 'updatedAt']))
+                       );
+
+      // 10. Space Messages (Groups & Codelines allow all members; Channels allow owner broadcast only)
+      match /messages/{messageId} {
+        allow get, list: if isSignedIn() &&
+                              isValidId(spaceId) &&
+                              request.auth.uid in spaceDoc(spaceId).memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(spaceId) &&
+                         isValidId(messageId) &&
+                         incoming().spaceId == spaceId &&
+                         incoming().senderId == request.auth.uid &&
+                         isValidSpaceMessage(incoming()) &&
+                         request.auth.uid in spaceDoc(spaceId).memberUids &&
+                         (spaceDoc(spaceId).spaceType != 'CHANNEL' || spaceDoc(spaceId).ownerId == request.auth.uid);
+      }
+
+      // 11. Codeline Python Games
+      match /games/{gameId} {
+        allow get, list: if isSignedIn() &&
+                              isValidId(spaceId) &&
+                              request.auth.uid in spaceDoc(spaceId).memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(spaceId) &&
+                         isValidId(gameId) &&
+                         incoming().spaceId == spaceId &&
+                         incoming().creatorId == request.auth.uid &&
+                         isValidCodelineGame(incoming()) &&
+                         spaceDoc(spaceId).spaceType == 'CODELINE' &&
+                         request.auth.uid in spaceDoc(spaceId).memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(spaceId) &&
+                         isValidId(gameId) &&
+                         incoming().spaceId == existing().spaceId &&
+                         incoming().creatorId == existing().creatorId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidCodelineGame(incoming()) &&
+                         request.auth.uid in spaceDoc(spaceId).memberUids &&
+                         (
+                           (request.auth.uid == existing().creatorId &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'pythonCode', 'gameMode', 'playCount', 'topScore', 'topScorerName', 'updatedAt'])) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['playCount', 'topScore', 'topScorerName', 'updatedAt'])
+                         );
+      }
+    }
+  }
+}
