@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -238,8 +239,13 @@ fun ChatThreadPane(
     var showLinkDialog by remember { mutableStateOf(false) }
     var show3DDialog by remember { mutableStateOf(false) }
     var showPaymentDialog by remember { mutableStateOf(false) }
+    var showCreateFileDialog by remember { mutableStateOf(false) }
+    var showCreateFolderDialog by remember { mutableStateOf(false) }
     var expanded3DMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var expandedPhotoMessage by remember { mutableStateOf<ChatMessage?>(null) }
+    var expandedFileMessage by remember { mutableStateOf<ChatMessage?>(null) }
+    var expandedFolderMessage by remember { mutableStateOf<ChatMessage?>(null) }
+    var expandedVideoMessage by remember { mutableStateOf<ChatMessage?>(null) }
 
     // Voice Recording state
     val recorder = remember { VoiceNoteRecorder(context) }
@@ -464,6 +470,9 @@ fun ChatThreadPane(
                     },
                     onExpand3D = { expanded3DMessage = msg },
                     onExpandPhoto = { expandedPhotoMessage = msg },
+                    onOpenFile = { expandedFileMessage = msg },
+                    onOpenFolder = { expandedFolderMessage = msg },
+                    onOpenVideo = { expandedVideoMessage = msg },
                     onSettlePayment = { onSettlePayment(msg.id) },
                     onOpenGame = { onOpenGame(msg.gameId) },
                     onShowToast = onShowMessage
@@ -594,12 +603,36 @@ fun ChatThreadPane(
             onSelect = { opt ->
                 when (opt) {
                     ShareMenuOption.CODE -> showCodeDialog = true
-                    ShareMenuOption.PHOTO -> photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    ShareMenuOption.VIDEO -> videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                    ShareMenuOption.PHOTO -> {
+                        try {
+                            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        } catch (_: ActivityNotFoundException) {
+                            onShowMessage("Photo picker unavailable on this device")
+                        }
+                    }
+                    ShareMenuOption.VIDEO -> {
+                        try {
+                            videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                        } catch (_: ActivityNotFoundException) {
+                            onShowMessage("Video picker unavailable on this device")
+                        }
+                    }
                     ShareMenuOption.LINK -> showLinkDialog = true
                     ShareMenuOption.MODEL_3D -> show3DDialog = true
-                    ShareMenuOption.FOLDER -> folderPicker.launch(null)
-                    ShareMenuOption.FILE -> filePicker.launch(arrayOf("*/*"))
+                    ShareMenuOption.FOLDER -> {
+                        try {
+                            folderPicker.launch(null)
+                        } catch (_: ActivityNotFoundException) {
+                            showCreateFolderDialog = true
+                        }
+                    }
+                    ShareMenuOption.FILE -> {
+                        try {
+                            filePicker.launch(arrayOf("*/*"))
+                        } catch (_: ActivityNotFoundException) {
+                            showCreateFileDialog = true
+                        }
+                    }
                     ShareMenuOption.PAYMENT -> showPaymentDialog = true
                     ShareMenuOption.CHESS, ShareMenuOption.LUDO -> {
                         val targetContact = contacts.firstOrNull { it.contactUserId == partnerId }
@@ -641,7 +674,13 @@ fun ChatThreadPane(
     if (show3DDialog) {
         Share3DModelDialog(
             onDismiss = { show3DDialog = false },
-            onPickObjFile = { objFilePicker.launch(arrayOf("*/*")) },
+            onPickObjFile = {
+                try {
+                    objFilePicker.launch(arrayOf("*/*"))
+                } catch (_: ActivityNotFoundException) {
+                    onShowMessage("File picker unavailable; select a 3D mesh preset instead")
+                }
+            },
             onSendPreset = { modelName, obj ->
                 show3DDialog = false
                 onSendMessage(MessageType.MODEL_3D, "Interactive 3D Model", modelName, "Wavefront OBJ Mesh", obj, 0L, "", PaymentStatus.NONE)
@@ -656,6 +695,60 @@ fun ChatThreadPane(
             onSend = { cents, currency, note, method, upiUri, status ->
                 showPaymentDialog = false
                 onSendMessage(MessageType.PAYMENT, note, method, currency, upiUri, cents, currency, status)
+            }
+        )
+    }
+
+    if (showCreateFileDialog) {
+        InAppCreateFileDialog(
+            onDismiss = { showCreateFileDialog = false },
+            onPickFromDevice = {
+                try {
+                    filePicker.launch(arrayOf("*/*"))
+                } catch (_: ActivityNotFoundException) {
+                    onShowMessage("No system file manager installed; create your file directly here")
+                }
+            },
+            onSendFile = { name, mime, content ->
+                showCreateFileDialog = false
+                val bytesLen = content.toByteArray(Charsets.UTF_8).size.toLong()
+                onSendMessage(
+                    MessageType.FILE,
+                    name,
+                    name,
+                    "$mime • ${MediaUtils.formatBytes(bytesLen)}",
+                    content,
+                    0L,
+                    "",
+                    PaymentStatus.NONE
+                )
+            }
+        )
+    }
+
+    if (showCreateFolderDialog) {
+        InAppCreateFolderDialog(
+            onDismiss = { showCreateFolderDialog = false },
+            onPickFromDevice = {
+                try {
+                    folderPicker.launch(null)
+                } catch (_: ActivityNotFoundException) {
+                    onShowMessage("No system folder picker installed; build your folder manifest here")
+                }
+            },
+            onSendFolder = { folderName, itemsText ->
+                showCreateFolderDialog = false
+                val itemCount = itemsText.lines().count { it.isNotBlank() }
+                onSendMessage(
+                    MessageType.FOLDER,
+                    "Folder: $folderName",
+                    folderName,
+                    "$itemCount items",
+                    itemsText,
+                    0L,
+                    "",
+                    PaymentStatus.NONE
+                )
             }
         )
     }
@@ -702,6 +795,29 @@ fun ChatThreadPane(
             }
         )
     }
+
+    expandedFileMessage?.let { msg ->
+        InAppFileViewerDialog(
+            message = msg,
+            onDismiss = { expandedFileMessage = null },
+            onShowMessage = onShowMessage
+        )
+    }
+
+    expandedFolderMessage?.let { msg ->
+        InAppFolderViewerDialog(
+            message = msg,
+            onDismiss = { expandedFolderMessage = null }
+        )
+    }
+
+    expandedVideoMessage?.let { msg ->
+        InAppVideoViewerDialog(
+            message = msg,
+            onDismiss = { expandedVideoMessage = null },
+            onShowMessage = onShowMessage
+        )
+    }
 }
 
 @Composable
@@ -712,6 +828,9 @@ private fun MessageBubble(
     onToggleVoice: () -> Unit,
     onExpand3D: () -> Unit,
     onExpandPhoto: () -> Unit,
+    onOpenFile: () -> Unit,
+    onOpenFolder: () -> Unit,
+    onOpenVideo: () -> Unit,
     onSettlePayment: () -> Unit,
     onOpenGame: () -> Unit,
     onShowToast: (String) -> Unit
@@ -841,15 +960,7 @@ private fun MessageBubble(
                                     .fillMaxWidth()
                                     .height(150.dp)
                                     .clip(MaterialTheme.shapes.small)
-                                    .clickable {
-                                        try {
-                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(message.textContent))
-                                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                            context.startActivity(intent)
-                                        } catch (_: Exception) {
-                                            onShowToast("Video clip: ${message.attachmentTitle} (${message.attachmentSub})")
-                                        }
-                                    }
+                                    .clickable { onOpenVideo() }
                             ) {
                                 Image(
                                     bitmap = thumb.asImageBitmap(),
@@ -865,6 +976,12 @@ private fun MessageBubble(
                                     Icon(Icons.Default.PlayArrow, contentDescription = "Play video", tint = Color.White, modifier = Modifier.padding(10.dp))
                                 }
                             }
+                        } else {
+                            OutlinedButton(onClick = onOpenVideo) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Preview Video")
+                            }
                         }
                         Text("${message.attachmentTitle} • ${message.attachmentSub}", style = MaterialTheme.typography.labelMedium)
                     }
@@ -875,7 +992,14 @@ private fun MessageBubble(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.clickable {
                                 try {
-                                    uriHandler.openUri(message.attachmentPayload.ifBlank { message.textContent })
+                                    val url = message.attachmentPayload.ifBlank { message.textContent }
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                    if (intent.resolveActivity(context.packageManager) != null) {
+                                        uriHandler.openUri(url)
+                                    } else {
+                                        clipboard.setText(AnnotatedString(url))
+                                        onShowToast("No browser app available — link copied to clipboard")
+                                    }
                                 } catch (_: Exception) {
                                     onShowToast("Unable to open link")
                                 }
@@ -911,38 +1035,66 @@ private fun MessageBubble(
                     }
 
                     MessageType.FOLDER -> {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                            Column {
-                                Text(message.attachmentTitle, style = MaterialTheme.typography.labelLarge)
-                                Text(message.attachmentSub, style = MaterialTheme.typography.labelSmall)
+                        Column(
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenFolder() },
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                                    Column {
+                                        Text(message.attachmentTitle, style = MaterialTheme.typography.labelLarge)
+                                        Text(message.attachmentSub, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                TextButton(onClick = onOpenFolder) { Text("Open") }
                             }
-                        }
-                        if (message.attachmentPayload.isNotBlank()) {
-                            HorizontalDivider()
-                            Text(
-                                text = message.attachmentPayload.lines().take(12).joinToString("\n"),
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.verticalScroll(rememberScrollState()).height(90.dp)
-                            )
+                            if (message.attachmentPayload.isNotBlank()) {
+                                HorizontalDivider()
+                                Text(
+                                    text = message.attachmentPayload.lines().take(6).joinToString("\n"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.verticalScroll(rememberScrollState()).height(72.dp)
+                                )
+                            }
                         }
                     }
 
                     MessageType.FILE -> {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.AttachFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Column {
-                                Text(message.attachmentTitle, style = MaterialTheme.typography.labelLarge)
-                                Text(message.attachmentSub, style = MaterialTheme.typography.labelSmall)
+                        Column(
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenFile() },
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Default.AttachFile, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Column {
+                                        Text(message.attachmentTitle, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(message.attachmentSub, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                TextButton(onClick = onOpenFile) { Text("Open") }
                             }
-                        }
-                        if (message.attachmentPayload.isNotBlank()) {
-                            Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.small) {
-                                Text(
-                                    text = message.attachmentPayload.take(320),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(8.dp)
-                                )
+                            if (message.attachmentPayload.isNotBlank() && !message.attachmentPayload.startsWith("B64:")) {
+                                Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.small) {
+                                    Text(
+                                        text = message.attachmentPayload.take(260),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(8.dp)
+                                    )
+                                }
                             }
                         }
                     }

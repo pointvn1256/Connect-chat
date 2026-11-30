@@ -154,24 +154,89 @@ object MediaUtils {
 
     suspend fun readFileMeta(context: Context, uri: Uri): PickedFileMeta = withContext(Dispatchers.IO) {
         val (name, size) = queryDisplayNameAndSize(context, uri)
-        val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+        val mime = context.contentResolver.getType(uri) ?: guessMimeFromName(name)
+        val isTextLike = mime.startsWith("text/") ||
+            mime.contains("json") || mime.contains("xml") || mime.contains("javascript") ||
+            name.endsWith(".kt", true) || name.endsWith(".py", true) ||
+            name.endsWith(".js", true) || name.endsWith(".ts", true) ||
+            name.endsWith(".json", true) || name.endsWith(".md", true) ||
+            name.endsWith(".obj", true) || name.endsWith(".txt", true) ||
+            name.endsWith(".csv", true) || name.endsWith(".html", true) ||
+            name.endsWith(".xml", true) || name.endsWith(".yaml", true) ||
+            name.endsWith(".yml", true) || name.endsWith(".java", true)
+
         val preview = try {
-            if (mime.startsWith("text/") || name.endsWith(".kt") || name.endsWith(".py") ||
-                name.endsWith(".js") || name.endsWith(".ts") || name.endsWith(".json") ||
-                name.endsWith(".md") || name.endsWith(".obj") || name.endsWith(".txt")
-            ) {
+            if (isTextLike) {
                 context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
-                    val buf = CharArray(12_000)
+                    val buf = CharArray(24_000)
                     val read = reader.read(buf)
                     if (read > 0) String(buf, 0, read) else ""
                 } ?: ""
             } else {
-                ""
+                val raw = context.contentResolver.openInputStream(uri)?.use { stream ->
+                    val buffer = ByteArrayOutputStream()
+                    val chunk = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val n = stream.read(chunk)
+                        if (n <= 0) break
+                        total += n
+                        if (total > 220_000) {
+                            return@use null
+                        }
+                        buffer.write(chunk, 0, n)
+                    }
+                    buffer.toByteArray()
+                }
+                if (raw != null && raw.isNotEmpty()) {
+                    "B64:" + Base64.encodeToString(raw, Base64.NO_WRAP)
+                } else {
+                    ""
+                }
             }
         } catch (_: Exception) {
             ""
         }
         PickedFileMeta(name = name, mimeType = mime, sizeBytes = size, previewText = preview)
+    }
+
+    fun guessMimeFromName(name: String): String {
+        val lower = name.lowercase()
+        return when {
+            lower.endsWith(".txt") || lower.endsWith(".md") -> "text/plain"
+            lower.endsWith(".json") -> "application/json"
+            lower.endsWith(".csv") -> "text/csv"
+            lower.endsWith(".py") -> "text/x-python"
+            lower.endsWith(".kt") -> "text/x-kotlin"
+            lower.endsWith(".pdf") -> "application/pdf"
+            lower.endsWith(".png") -> "image/png"
+            lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
+            lower.endsWith(".mp4") -> "video/mp4"
+            lower.endsWith(".obj") -> "text/plain"
+            else -> "application/octet-stream"
+        }
+    }
+
+    fun canReadContentUri(context: Context, uriString: String): Boolean {
+        if (uriString.isBlank()) return false
+        return try {
+            val uri = Uri.parse(uriString)
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun decodeFileBytes(payload: String): ByteArray? {
+        return try {
+            if (payload.startsWith("B64:")) {
+                Base64.decode(payload.removePrefix("B64:"), Base64.DEFAULT)
+            } else {
+                payload.toByteArray(Charsets.UTF_8)
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     suspend fun readFolderTree(context: Context, treeUri: Uri): PickedFolderMeta = withContext(Dispatchers.IO) {
@@ -229,15 +294,18 @@ object MediaUtils {
     }
 
     private fun queryDisplayNameAndSize(context: Context, uri: Uri): Pair<String, Long> {
-        var name = "attachment"
+        var name = uri.lastPathSegment?.substringAfterLast('/') ?: "attachment"
         var size = 0L
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
-                if (nameIdx >= 0) name = cursor.getString(nameIdx) ?: name
-                if (sizeIdx >= 0) size = cursor.getLong(sizeIdx)
+        try {
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (nameIdx >= 0) name = cursor.getString(nameIdx) ?: name
+                    if (sizeIdx >= 0) size = cursor.getLong(sizeIdx)
+                }
             }
+        } catch (_: Exception) {
         }
         return name to size
     }
